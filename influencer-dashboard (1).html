@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Influencer Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #181d2e;
+    --border: rgba(255,255,255,0.07);
+    --accent: #00e5b4;
+    --accent2: #ff6b35;
+    --accent3: #7c6fff;
+    --accent4: #ffd166;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --danger: #ff4d6d;
+    --success: #00e5b4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, rgba(0,229,180,0.04) 0%, transparent 60%);
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800; color: #0a0d14;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  .header-subtitle { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .tab-group { display: flex; gap: 2px; background: var(--surface2); border-radius: 10px; padding: 3px; }
+  .tab {
+    padding: 7px 16px; border-radius: 7px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; color: var(--muted); border: none; background: transparent;
+  }
+  .tab.active { background: var(--accent); color: #0a0d14; }
+  .badge-live {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 20px;
+    background: rgba(0,229,180,0.1); border: 1px solid rgba(0,229,180,0.2);
+    font-size: 12px; font-weight: 600; color: var(--accent);
+    font-family: 'DM Mono', monospace;
+  }
+  .badge-live::before {
+    content: '';
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* LAYOUT */
+  .main { padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; }
+
+  /* KPI STRIP */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 12px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 14px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: default;
+  }
+  .kpi-card:hover { border-color: rgba(255,255,255,0.15); transform: translateY(-2px); }
+  .kpi-card.accent-card { border-color: rgba(0,229,180,0.25); }
+  .kpi-card.accent-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), transparent);
+  }
+  .kpi-label { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .kpi-value { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; line-height: 1; }
+  .kpi-value.large { font-size: 22px; }
+  .kpi-change { margin-top: 6px; font-size: 11px; font-family: 'DM Mono', monospace; }
+  .up { color: var(--success); }
+  .down { color: var(--danger); }
+  .kpi-budget-bar {
+    margin-top: 10px;
+    height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.08);
+    overflow: hidden;
+  }
+  .kpi-budget-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+  }
+
+  /* CHARTS ROW */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 16px;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .chart-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px;
+  }
+  .chart-title { font-size: 14px; font-weight: 700; }
+  .chart-legend {
+    display: flex; gap: 12px; align-items: center;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .legend-line { width: 16px; height: 2px; border-radius: 1px; }
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* BOTTOM SECTION */
+  .bottom-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 16px;
+  }
+
+  /* INFLUENCER TABLES */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    overflow: hidden;
+  }
+  .table-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;
+    margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge-top { background: rgba(0,229,180,0.1); color: var(--accent); border: 1px solid rgba(0,229,180,0.2); }
+  .badge-bad { background: rgba(255,77,109,0.1); color: var(--danger); border: 1px solid rgba(255,77,109,0.2); }
+  .inf-table { width: 100%; border-collapse: collapse; }
+  .inf-table th {
+    font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.6px; padding: 0 8px 10px; text-align: left;
+  }
+  .inf-table td {
+    font-size: 13px; padding: 9px 8px; border-top: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+  }
+  .inf-table .rank {
+    width: 20px; height: 20px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+  }
+  .rank-1 { background: var(--accent4); color: #0a0d14; }
+  .rank-2 { background: rgba(255,255,255,0.15); color: var(--text); }
+  .rank-3 { background: rgba(255,255,255,0.08); color: var(--muted); }
+  .rank-n { background: rgba(255,77,109,0.15); color: var(--danger); }
+  .inf-code { font-weight: 600; color: var(--text); }
+  .inf-deposit { color: var(--accent); font-weight: 600; }
+  .inf-deposit-bad { color: var(--danger); }
+  .conv-bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .conv-bar { height: 4px; border-radius: 2px; background: var(--accent); }
+  .conv-bar.bad { background: var(--danger); }
+
+  /* COST CHART */
+  .cost-chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .cost-chart-wrap { position: relative; height: 220px; margin-top: 16px; }
+
+  /* NET DEPOSIT */
+  .net-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .net-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+  .net-chart-wrap { position: relative; height: 180px; margin-top: 16px; }
+
+  /* INSIGHT BOX */
+  .insights-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .insight-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .insight-icon {
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .insight-icon.green { background: rgba(0,229,180,0.12); }
+  .insight-icon.orange { background: rgba(255,107,53,0.12); }
+  .insight-icon.red { background: rgba(255,77,109,0.12); }
+  .insight-text h4 { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .insight-text p { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+  .section-divider {
+    display: flex; align-items: center; gap: 12px; margin: 4px 0;
+  }
+  .section-divider span { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+  .section-divider::before, .section-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-mark">IA</div>
+    <div>
+      <div class="header h1" style="font-size:18px;font-weight:800;letter-spacing:-0.5px">Influencer Analytics</div>
+      <div class="header-subtitle">Dec 2024 – Mar 2026 · All Channels</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="tab-group">
+      <button class="tab active" onclick="switchTab('budget', this)">Budget</button>
+      <button class="tab" onclick="switchTab('performance', this)">Performance</button>
+    </div>
+    <div class="badge-live">LIVE</div>
+  </div>
+</div>
+
+
+
+<div id="view-budget" class="main">
+  <!-- KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi-card accent-card">
+      <div class="kpi-label">Total Budget</div>
+      <div class="kpi-value large" style="color:var(--accent)">$1.572M</div>
+      <div class="kpi-budget-bar"><div class="kpi-budget-fill" style="width:0%"></div></div>
+      <div class="kpi-change" style="color:var(--muted);font-size:10px;margin-top:4px">0% utilized</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Cost</div>
+      <div class="kpi-value">$327,669</div>
+      <div class="kpi-change up">↑ Allocated</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Sign Ups</div>
+      <div class="kpi-value">14,107</div>
+      <div class="kpi-change" style="color:var(--muted)">Total Leads</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Deposit Users</div>
+      <div class="kpi-value">2,276</div>
+      <div class="kpi-change up">↑ 16.13% Conv.</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Deposit Amount</div>
+      <div class="kpi-value" style="font-size:15px">$19.24M</div>
+      <div class="kpi-change up">↑ Strong inflow</div>
+    </div>
+    <div class="kpi-card accent-card">
+      <div class="kpi-label">Net Deposit</div>
+      <div class="kpi-value" style="color:var(--accent);font-size:15px">$11.50M</div>
+      <div class="kpi-change up">↑ Net positive</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Cost / Lead</div>
+      <div class="kpi-value">$23.23</div>
+      <div class="kpi-change" style="color:var(--muted)">per signup</div>
+    </div>
+    <div class="kpi-card" style="border-color:rgba(255,209,102,0.25)">
+      <div class="kpi-label">ROI</div>
+      <div class="kpi-value large" style="color:var(--accent4)">3509%</div>
+      <div class="kpi-change up">↑ Exceptional</div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Lead & Deposit User Trend</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent)"></div>Leads</div>
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent3)"></div>Deposits</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="leadChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Net Funding Trend</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#334155"></div>Withdrawal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#475569"></div>Deposit</div>
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent4)"></div>Net</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="fundingChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- INFLUENCER + COST -->
+  <div class="bottom-row">
+    <!-- TOP 5 -->
+    <div class="table-card">
+      <div class="table-badge badge-top">⭐ Top Performers</div>
+      <table class="inf-table">
+        <thead>
+          <tr>
+            <th>#</th><th>IF CODE</th><th>Sign-Up</th><th>Deposit</th><th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="rank rank-1">1</span></td>
+            <td class="inf-code">0051Y</td><td>2,365</td><td>648</td>
+            <td class="inf-deposit">$8.31M</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-2">2</span></td>
+            <td class="inf-code">0013Y</td><td>894</td><td>123</td>
+            <td class="inf-deposit">$1.72M</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-3">3</span></td>
+            <td class="inf-code">0042Y</td><td>1,572</td><td>170</td>
+            <td class="inf-deposit">$1.33M</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-3">4</span></td>
+            <td class="inf-code">0038Y</td><td>1,078</td><td>246</td>
+            <td class="inf-deposit">$1.22M</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-3">5</span></td>
+            <td class="inf-code">0017Y</td><td>1,742</td><td>78</td>
+            <td class="inf-deposit">$1.03M</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- BAD 5 -->
+    <div class="table-card">
+      <div class="table-badge badge-bad">⚠ Low Performers</div>
+      <table class="inf-table">
+        <thead>
+          <tr>
+            <th>#</th><th>IF CODE</th><th>Sign-Up</th><th>Deposit</th><th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="rank rank-n">1</span></td>
+            <td class="inf-code">0016Y</td><td>42</td><td>1</td>
+            <td class="inf-deposit-bad">$100</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-n">2</span></td>
+            <td class="inf-code">0052Y</td><td>24</td><td>1</td>
+            <td class="inf-deposit-bad">$131</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-n">3</span></td>
+            <td class="inf-code">0010Y</td><td>22</td><td>1</td>
+            <td class="inf-deposit-bad">$160</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-n">4</span></td>
+            <td class="inf-code">0028Y</td><td>24</td><td>17</td>
+            <td class="inf-deposit-bad">$187</td>
+          </tr>
+          <tr>
+            <td><span class="rank rank-n">5</span></td>
+            <td class="inf-code">0048Y</td><td>67</td><td>1</td>
+            <td class="inf-deposit-bad">$1,690</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- COST PER MONTH -->
+    <div class="cost-chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Cost Per Month</div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted)">Total: $327,669</div>
+      </div>
+      <div class="cost-chart-wrap"><canvas id="costChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- NET DEPOSIT TREND -->
+  <div class="section-divider"><span>Net Deposit Trend</span></div>
+  <div class="net-card">
+    <div class="chart-header">
+      <div class="chart-title">Monthly Net Deposit</div>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent)">Peak: $2.61M (Feb 2026)</div>
+    </div>
+    <div class="net-chart-wrap"><canvas id="netDepositChart"></canvas></div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div class="section-divider"><span>Key Insights</span></div>
+  <div class="insights-row">
+    <div class="insight-card">
+      <div class="insight-icon green">🚀</div>
+      <div class="insight-text">
+        <h4>Top Influencer Dominance</h4>
+        <p>0051Y alone drives $8.31M (43%) of total deposit amount with 648 deposit users — far outpacing all others.</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon orange">📈</div>
+      <div class="insight-text">
+        <h4>Net Deposit Accelerating</h4>
+        <p>Net deposit surged from ~$820K in Dec 2024 to $2.61M in Feb 2026 — a 3× growth over 15 months.</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon red">⚠️</div>
+      <div class="insight-text">
+        <h4>Budget Underutilization</h4>
+        <p>Only $327K of $1.57M budget spent. Cost is dropping sharply since mid-2025 — review contract renewal pipeline.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div><!-- end #view-budget -->
+
+<!-- PERFORMANCE VIEW -->
+<div id="view-performance" class="main" style="display:none">
+
+  <!-- PERF KPI STRIP -->
+  <div class="kpi-grid">
+    <div class="kpi-card accent-card">
+      <div class="kpi-label">Total Leads</div>
+      <div class="kpi-value large" style="color:var(--accent)">14,107</div>
+      <div class="kpi-change" style="color:var(--muted)">Sign-ups</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Deposit Users</div>
+      <div class="kpi-value">2,276</div>
+      <div class="kpi-change up">↑ Converted</div>
+    </div>
+    <div class="kpi-card" style="border-color:rgba(255,209,102,0.25)">
+      <div class="kpi-label">Conversion Rate</div>
+      <div class="kpi-value" style="color:var(--accent4)">16.13%</div>
+      <div class="kpi-change up">↑ Strong</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Deposit</div>
+      <div class="kpi-value" style="font-size:15px">$19.24M</div>
+      <div class="kpi-change up">↑ Inflow</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Withdrawal</div>
+      <div class="kpi-value down" style="font-size:15px">-$7.74M</div>
+      <div class="kpi-change down">↓ Outflow</div>
+    </div>
+    <div class="kpi-card accent-card">
+      <div class="kpi-label">Net Funding</div>
+      <div class="kpi-value" style="color:var(--accent);font-size:15px">$11.50M</div>
+      <div class="kpi-change up">↑ Net positive</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Cost</div>
+      <div class="kpi-value">$327,669</div>
+      <div class="kpi-change" style="color:var(--muted)">Paid out</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Cost / Lead</div>
+      <div class="kpi-value">$23.23</div>
+      <div class="kpi-change" style="color:var(--muted)">per signup</div>
+    </div>
+  </div>
+
+  <!-- PERF CHARTS ROW -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Lead / Deposit User</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent)"></div>Leads</div>
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent3)"></div>New Deposit Users</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfLeadChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Deposit / Withdrawal / Net Funding</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:#334155"></div>Withdrawal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#475569"></div>Deposit</div>
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent4)"></div>Net</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfFundingChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- COST CHARTS ROW -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Cost Per Month <span style="color:var(--muted);font-size:11px;font-family:'DM Mono',monospace">(By Activity Month)</span></div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfCostChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Cost Per Month <span style="color:var(--muted);font-size:11px;font-family:'DM Mono',monospace">(By Payment Month)</span></div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfCostPayChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- COST PER LEAD + NET DEPOSIT -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Cost Per Lead</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-line" style="background:var(--accent3)"></div>$/Lead</div>
+        </div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfCplChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Monthly Net Deposit</div>
+        <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--accent)">Peak: $2.61M (Feb 2026)</div>
+      </div>
+      <div class="chart-wrap"><canvas id="perfNetDepChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- INFLUENCER TABLES -->
+  <div class="bottom-row">
+    <div class="table-card">
+      <div class="table-badge badge-top">⭐ Top Performers</div>
+      <table class="inf-table">
+        <thead><tr><th>#</th><th>IF CODE</th><th>Sign-Up</th><th>Deposit</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr><td><span class="rank rank-1">1</span></td><td class="inf-code">0051Y</td><td>2,365</td><td>648</td><td class="inf-deposit">$8.31M</td></tr>
+          <tr><td><span class="rank rank-2">2</span></td><td class="inf-code">0013Y</td><td>894</td><td>123</td><td class="inf-deposit">$1.72M</td></tr>
+          <tr><td><span class="rank rank-3">3</span></td><td class="inf-code">0042Y</td><td>1,572</td><td>170</td><td class="inf-deposit">$1.33M</td></tr>
+          <tr><td><span class="rank rank-3">4</span></td><td class="inf-code">0038Y</td><td>1,078</td><td>246</td><td class="inf-deposit">$1.22M</td></tr>
+          <tr><td><span class="rank rank-3">5</span></td><td class="inf-code">0017Y</td><td>1,742</td><td>78</td><td class="inf-deposit">$1.03M</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-card">
+      <div class="table-badge badge-bad">⚠ Low Performers</div>
+      <table class="inf-table">
+        <thead><tr><th>#</th><th>IF CODE</th><th>Sign-Up</th><th>Deposit</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr><td><span class="rank rank-n">1</span></td><td class="inf-code">0016Y</td><td>42</td><td>1</td><td class="inf-deposit-bad">$100</td></tr>
+          <tr><td><span class="rank rank-n">2</span></td><td class="inf-code">0052Y</td><td>24</td><td>1</td><td class="inf-deposit-bad">$131</td></tr>
+          <tr><td><span class="rank rank-n">3</span></td><td class="inf-code">0010Y</td><td>22</td><td>1</td><td class="inf-deposit-bad">$160</td></tr>
+          <tr><td><span class="rank rank-n">4</span></td><td class="inf-code">0028Y</td><td>24</td><td>17</td><td class="inf-deposit-bad">$187</td></tr>
+          <tr><td><span class="rank rank-n">5</span></td><td class="inf-code">0048Y</td><td>67</td><td>1</td><td class="inf-deposit-bad">$1,690</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="cost-chart-card">
+      <div class="chart-header">
+        <div class="chart-title">Cost/Net Funding/Net Deposit per Influencer</div>
+      </div>
+      <div class="cost-chart-wrap"><canvas id="perfPerInflChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS PERF -->
+  <div class="section-divider"><span>Performance Insights</span></div>
+  <div class="insights-row">
+    <div class="insight-card">
+      <div class="insight-icon green">🎯</div>
+      <div class="insight-text">
+        <h4>Conversion Rate 16.13%</h4>
+        <p>1 in 6 sign-ups converts to a depositor — a healthy ratio. Focus budget on high sign-up influencers to scale.</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon orange">💰</div>
+      <div class="insight-text">
+        <h4>Cost Per Lead $23.23</h4>
+        <p>With $8.31M generated by 0051Y, their effective CPL is exceptionally low. Reallocate budget from low performers.</p>
+      </div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon red">📉</div>
+      <div class="insight-text">
+        <h4>Mar 2026 Drop Alert</h4>
+        <p>Leads dropped to 11 and Net Deposit to $470K in Mar 2026. Investigate campaign pause or seasonal effect.</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #view-performance -->
+
+<script>
+// TAB SWITCHING
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('view-budget').style.display = tab === 'budget' ? 'flex' : 'none';
+  document.getElementById('view-performance').style.display = tab === 'performance' ? 'flex' : 'none';
+  if (tab === 'performance' && !window._perfChartsInit) {
+    window._perfChartsInit = true;
+    initPerfCharts();
+  }
+}
+
+const mono = "'DM Mono', monospace";
+const chartDefaults = {
+  font: { family: "'Syne', sans-serif" },
+  color: '#6b7280',
+};
+Chart.defaults.font.family = "'Syne', sans-serif";
+Chart.defaults.color = '#6b7280';
+
+const gridColor = 'rgba(255,255,255,0.05)';
+const tickColor = '#4b5563';
+
+// Lead & Deposit Chart
+const leadCtx = document.getElementById('leadChart').getContext('2d');
+const leadLabels = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+const leads = [826,131,53,843,31,86,1032,136,1435,231,1580,278,592,107,1243,108,1609,202,1870,262,1323,269,794,116,779,185,null,11];
+const leadData = [826,131,843,1032,1435,1580,592,1243,1609,1870,1323,794,779,null,null,11];
+const depositData = [131,53,86,136,231,278,107,108,202,262,269,116,185,null,null,11];
+const leadMonths = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+
+const leadGrad = leadCtx.createLinearGradient(0,0,0,200);
+leadGrad.addColorStop(0,'rgba(0,229,180,0.2)');
+leadGrad.addColorStop(1,'rgba(0,229,180,0)');
+
+new Chart(leadCtx, {
+  type: 'line',
+  data: {
+    labels: leadMonths,
+    datasets: [
+      {
+        label: 'Leads', data: leadData,
+        borderColor: '#00e5b4', backgroundColor: leadGrad,
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#00e5b4',
+        tension: 0.3, fill: true,
+      },
+      {
+        label: 'Deposit Users', data: depositData,
+        borderColor: '#7c6fff', backgroundColor: 'transparent',
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#7c6fff',
+        tension: 0.3, fill: false,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } }
+    }
+  }
+});
+
+// Funding Chart
+const fundCtx = document.getElementById('fundingChart').getContext('2d');
+const fundMonths = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+const deposits = [700000,620000,720000,580000,700000,680000,600000,700000,700000,800000,1200000,1100000,1100000,1400000,2700000,600000];
+const withdrawals = [-180000,-150000,-250000,-110000,-260000,-140000,-200000,-150000,-150000,-120000,-140000,-150000,-600000,-0,-960000,-200000];
+const netFunding = [536000,473000,469000,428000,545000,406000,550000,680000,688000,956000,1067000,956000,509000,1423000,1735000,397000];
+
+new Chart(fundCtx, {
+  type: 'bar',
+  data: {
+    labels: fundMonths,
+    datasets: [
+      { label: 'Deposit', data: deposits, backgroundColor: '#334155', borderRadius: 4 },
+      { label: 'Withdrawal', data: withdrawals, backgroundColor: '#1e293b', borderRadius: 4 },
+      {
+        label: 'Net Funding', data: netFunding, type: 'line',
+        borderColor: '#ffd166', backgroundColor: 'transparent',
+        borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#ffd166', tension: 0.3,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { stacked: true, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+      y: { stacked: false, grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, callback: v => '$' + (v/1000000).toFixed(1) + 'M' } }
+    }
+  }
+});
+
+// Cost Chart
+const costCtx = document.getElementById('costChart').getContext('2d');
+const costMonths = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+const costs = [25620,26620,34070,37470,31270,29770,19150,19515,18010,19260,23060,22436,20856,562,0,0];
+
+const costGrad = costCtx.createLinearGradient(0,0,0,220);
+costGrad.addColorStop(0,'#ff6b35');
+costGrad.addColorStop(1,'rgba(255,107,53,0.6)');
+
+new Chart(costCtx, {
+  type: 'bar',
+  data: {
+    labels: costMonths,
+    datasets: [{
+      label: 'Cost', data: costs,
+      backgroundColor: costs.map((v,i) => i < 5 ? '#ff6b35' : i > 12 ? 'rgba(255,107,53,0.25)' : 'rgba(255,107,53,0.65)'),
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '$' + ctx.raw.toLocaleString() } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, callback: v => '$' + (v/1000) + 'K' } }
+    }
+  }
+});
+
+// Net Deposit
+const netCtx = document.getElementById('netDepositChart').getContext('2d');
+const ndMonths = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+const netDeposits = [819347,947413,805930,739408,958686,677971,552976,1266037,1193162,1154445,1887863,1715178,1177193,2266738,2610846,470850];
+
+const ndGrad = netCtx.createLinearGradient(0,0,0,180);
+ndGrad.addColorStop(0,'rgba(0,229,180,0.3)');
+ndGrad.addColorStop(1,'rgba(0,229,180,0)');
+
+new Chart(netCtx, {
+  type: 'bar',
+  data: {
+    labels: ndMonths,
+    datasets: [{
+      label: 'Net Deposit', data: netDeposits,
+      backgroundColor: netDeposits.map(v => v > 2000000 ? '#00e5b4' : v > 1500000 ? 'rgba(0,229,180,0.7)' : 'rgba(0,229,180,0.4)'),
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '$' + ctx.raw.toLocaleString() } } },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 }, callback: v => '$' + (v/1000000).toFixed(1) + 'M' } }
+    }
+  }
+});
+
+function initPerfCharts() {
+  const gc = 'rgba(255,255,255,0.05)';
+  const tc = '#4b5563';
+  const months = ['24/12','25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+  const baseOpts = (yCb) => ({
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 } } },
+      y: { grid: { color: gc }, ticks: { color: tc, font: { size: 10 }, callback: yCb || (v=>v) } }
+    }
+  });
+
+  // Lead chart
+  const plCtx = document.getElementById('perfLeadChart').getContext('2d');
+  const plGrad = plCtx.createLinearGradient(0,0,0,200);
+  plGrad.addColorStop(0,'rgba(0,229,180,0.2)'); plGrad.addColorStop(1,'rgba(0,229,180,0)');
+  new Chart(plCtx, { type:'line', data:{ labels:months, datasets:[
+    { label:'Leads', data:[826,131,843,1032,1435,1580,592,1243,1609,1870,1323,794,779,null,null,11], borderColor:'#00e5b4', backgroundColor:plGrad, borderWidth:2, pointRadius:3, pointBackgroundColor:'#00e5b4', tension:0.3, fill:true },
+    { label:'Deposit Users', data:[131,53,86,136,231,278,107,108,202,262,269,116,185,null,null,11], borderColor:'#7c6fff', backgroundColor:'transparent', borderWidth:2, pointRadius:3, pointBackgroundColor:'#7c6fff', tension:0.3, fill:false }
+  ]}, options: baseOpts() });
+
+  // Funding chart
+  const pfCtx = document.getElementById('perfFundingChart').getContext('2d');
+  new Chart(pfCtx, { type:'bar', data:{ labels:months, datasets:[
+    { label:'Deposit', data:[700000,620000,720000,580000,700000,680000,600000,700000,700000,800000,1200000,1100000,1100000,1400000,2700000,600000], backgroundColor:'#334155', borderRadius:4 },
+    { label:'Withdrawal', data:[-180000,-150000,-250000,-110000,-260000,-140000,-200000,-150000,-150000,-120000,-140000,-150000,-600000,0,-960000,-200000], backgroundColor:'#1e293b', borderRadius:4 },
+    { label:'Net', data:[536000,473000,469000,428000,545000,406000,550000,680000,688000,956000,1067000,956000,509000,1423000,1735000,397000], type:'line', borderColor:'#ffd166', backgroundColor:'transparent', borderWidth:2, pointRadius:3, pointBackgroundColor:'#ffd166', tension:0.3 }
+  ]}, options:{ ...baseOpts(v=>'$'+(v/1000000).toFixed(1)+'M'), scales:{ x:{stacked:true,grid:{color:gc},ticks:{color:tc,font:{size:10}}}, y:{stacked:false,grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>'$'+(v/1000000).toFixed(1)+'M'}} } } });
+
+  // Cost by activity month
+  const pcCtx = document.getElementById('perfCostChart').getContext('2d');
+  const costVals = [25620,26620,34070,37470,31270,29770,19150,19515,18010,19260,23060,22436,20856,562,0,0];
+  new Chart(pcCtx, { type:'bar', data:{ labels:months, datasets:[{ label:'Cost', data:costVals, backgroundColor:costVals.map((v,i)=>i<5?'#ff6b35':i>12?'rgba(255,107,53,0.2)':'rgba(255,107,53,0.6)'), borderRadius:4 }] }, options: baseOpts(v=>'$'+(v/1000)+'K') });
+
+  // Cost by payment month
+  const pcpCtx = document.getElementById('perfCostPayChart').getContext('2d');
+  const payMonths = ['25/01','25/02','25/03','25/04','25/05','25/06','25/07','25/08','25/09','25/10','25/11','25/12','26/01','26/02','26/03'];
+  const payVals = [25620,33770,37270,41070,28160,28710,19270,19260,23060,22436,20856,562,0,0,0];
+  new Chart(pcpCtx, { type:'bar', data:{ labels:payMonths, datasets:[{ label:'Cost', data:payVals, backgroundColor:payVals.map((v,i)=>i<4?'#c0392b':i>11?'rgba(192,57,43,0.2)':'rgba(192,57,43,0.7)'), borderRadius:4 }] }, options: baseOpts(v=>'$'+(v/1000)+'K') });
+
+  // Cost per lead
+  const cplCtx = document.getElementById('perfCplChart').getContext('2d');
+  const cplGrad = cplCtx.createLinearGradient(0,0,0,200);
+  cplGrad.addColorStop(0,'rgba(124,111,255,0.3)'); cplGrad.addColorStop(1,'rgba(124,111,255,0)');
+  new Chart(cplCtx, { type:'line', data:{ labels:months, datasets:[{ label:'CPL', data:[31,203,40,31,22,0,32,98,89,73,17,28,27,0,0,51], borderColor:'#7c6fff', backgroundColor:cplGrad, borderWidth:2, pointRadius:3, pointBackgroundColor:'#7c6fff', tension:0.2, fill:true }] }, options: baseOpts(v=>'$'+v) });
+
+  // Net deposit
+  const ndCtx = document.getElementById('perfNetDepChart').getContext('2d');
+  const ndVals = [819347,947413,805930,739408,958686,677971,552976,1266037,1193162,1154445,1887863,1715178,1177193,2266738,2610846,470850];
+  new Chart(ndCtx, { type:'bar', data:{ labels:months, datasets:[{ label:'Net Deposit', data:ndVals, backgroundColor:ndVals.map(v=>v>2000000?'#00e5b4':v>1500000?'rgba(0,229,180,0.7)':'rgba(0,229,180,0.4)'), borderRadius:4 }] }, options: baseOpts(v=>'$'+(v/1000000).toFixed(1)+'M') });
+
+  // Per influencer chart (simplified top influencers)
+  const piCtx = document.getElementById('perfPerInflChart').getContext('2d');
+  const infCodes = ['0051Y','0013Y','0042Y','0038Y','0017Y'];
+  new Chart(piCtx, { type:'bar', data:{ labels:infCodes, datasets:[
+    { label:'Net Deposit', data:[8307645,1716041,1326483,1215709,1032999], backgroundColor:'rgba(0,229,180,0.5)', borderRadius:4 },
+    { label:'Net Funding', data:[4000000,800000,600000,500000,400000], backgroundColor:'#ffd166', borderRadius:4 },
+    { label:'Cost', data:[150000,30000,25000,20000,15000], backgroundColor:'#ff6b35', borderRadius:4 }
+  ]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true,labels:{color:'#6b7280',font:{size:10}}}}, scales:{ x:{grid:{color:gc},ticks:{color:tc,font:{size:10}}}, y:{grid:{color:gc},ticks:{color:tc,font:{size:10},callback:v=>'$'+(v/1000000).toFixed(1)+'M'}} } } });
+}
+</script>
+</body>
+</html>
